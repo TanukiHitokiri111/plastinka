@@ -15,6 +15,12 @@ class AppSettings(context: Context) {
         private set
     var sleepDeadlineMs by mutableLongStateOf(prefs.getLong("sleepDeadlineMs", 0L))
         private set
+    var lastTrackId by mutableLongStateOf(prefs.getLong("lastTrackId", 0L)); private set
+    var lastPositionMs by mutableLongStateOf(prefs.getLong("lastPositionMs", 0L)); private set
+    fun savePlayback(id: Long, position: Long) {
+        lastTrackId = id; lastPositionMs = position.coerceAtLeast(0L)
+        prefs.edit().putLong("lastTrackId", lastTrackId).putLong("lastPositionMs", lastPositionMs).apply()
+    }
     @JvmName("saveAccent") fun setAccent(value: String) { accent = value; prefs.edit().putString("accent", value).apply() }
     @JvmName("saveGapless") fun setGapless(value: Boolean) { gapless = value; prefs.edit().putBoolean("gapless", value).apply() }
     @JvmName("saveFadeInOut") fun setFadeInOut(value: Boolean) { fadeInOut = value; prefs.edit().putBoolean("fadeInOut", value).apply() }

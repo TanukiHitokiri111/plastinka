@@ -86,7 +86,7 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
                 }
             }
             if(filtered.isEmpty()) item { Text("Музыка не найдена", Modifier.padding(20.dp), color = Design.muted) }
-            if(query.isNotEmpty()) item { Column(Modifier.padding(start = 8.dp, top = 22.dp)) { HorizontalDivider(color = Design.outline); Spacer(Modifier.height(20.dp)); Text("Попробуйте поискать", color = Design.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("плейбой", "викенд", "yf pfht").forEach { hint -> Text(hint, Modifier.background(Design.surface, CircleShape).clickable { query = hint }.padding(horizontal = 13.dp, vertical = 9.dp), color = Design.text, style = MaterialTheme.typography.bodySmall) } } } }
+            if(query.isNotEmpty()) item { Column(Modifier.padding(start = 8.dp, top = 22.dp)) { HorizontalDivider(color = Design.outline); Spacer(Modifier.height(20.dp)); Text("Попробуйте поискать", color = Design.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("плейбой", "викенд", "кино").forEach { hint -> Text(hint, Modifier.background(Design.surface, CircleShape).clickable { query = hint }.padding(horizontal = 13.dp, vertical = 9.dp), color = Design.text, style = MaterialTheme.typography.bodySmall) } } } }
         } }
     }
 }

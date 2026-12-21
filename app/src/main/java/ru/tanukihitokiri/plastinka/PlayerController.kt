@@ -71,6 +71,8 @@ class PlayerController(context: Context) {
         player.shuffleModeEnabled = false
         player.setMediaItems(items, 0, position); player.prepare(); startPlayback(); sync()
     }
+    private fun mediaItem(track: Track): MediaItem = MediaItem.Builder().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.mediaId))
+        .setMediaId(track.mediaId.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).apply { track.albumId?.let { setArtworkUri(ContentUris.withAppendedId(android.net.Uri.parse("content://media/external/audio/albumart"), it)) } }.build()).build()
     private val session = MediaSession.Builder(context.applicationContext, player).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val favoritesLibrary = ru.tanukihitokiri.plastinka.data.MediaLibrary(context.applicationContext)
@@ -89,10 +91,28 @@ class PlayerController(context: Context) {
     init {
         player.pauseAtEndOfMediaItems = !settings.gapless
         restoreSleepTimer()
+        val saved = settings.lastTrackId
+        if (saved > 0L) {
+            val track = favoritesLibrary.load().firstOrNull { it.mediaId == saved }
+            if (track != null) {
+                queue = listOf(track)
+                player.setMediaItem(mediaItem(track))
+                player.prepare()
+                player.seekTo(settings.lastPositionMs)
+                sync()
+            }
+        }
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { sound.attach(audioSessionId) }
-            override fun onEvents(player: Player, events: Player.Events) { sync() }
+            override fun onEvents(player: Player, events: Player.Events) {
+                sync()
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) || events.contains(Player.EVENT_IS_PLAYING_CHANGED) || events.contains(Player.EVENT_POSITION_DISCONTINUITY)) savePosition()
+            }
         })
+    }
+    private fun savePosition() {
+        val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        if (id > 0) settings.savePlayback(id, player.currentPosition)
     }
     private fun sync() {
         currentIndex = if (queue.isEmpty()) -1 else player.currentMediaItemIndex
@@ -102,16 +122,14 @@ class PlayerController(context: Context) {
         shuffle = player.shuffleModeEnabled
         repeatMode = player.repeatMode
         if (isPlaying && ticker?.isActive != true) ticker = scope.launch {
-            while (isActive && player.isPlaying) { positionMs = player.currentPosition.coerceAtLeast(0); delay(500) }
+            var ticks = 0
+            while (isActive && player.isPlaying) { positionMs = player.currentPosition.coerceAtLeast(0); if (++ticks % 10 == 0) savePosition(); delay(500) }
         } else if (!isPlaying) { ticker?.cancel(); ticker = null }
     }
     fun playQueue(tracks: List<Track>, startIndex: Int) {
         if (startIndex !in tracks.indices) return
         queue = tracks.toList()
-        val items = tracks.map { track ->
-            MediaItem.Builder().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.mediaId))
-                .setMediaId(track.mediaId.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()
-        }
+        val items = tracks.map { track -> mediaItem(track) }
         player.setMediaItems(items, startIndex, 0); player.prepare(); startPlayback(); sync()
     }
     fun togglePlay() { if (player.isPlaying) pausePlayback() else startPlayback() }
