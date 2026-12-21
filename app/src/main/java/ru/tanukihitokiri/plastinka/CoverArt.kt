@@ -10,7 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import ru.tanukihitokiri.plastinka.ui.theme.Design
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,8 +27,8 @@ fun CoverArt(track: Track, modifier: Modifier = Modifier, radius: Dp, letterSize
     val image by produceState<ImageBitmap?>(null, track.albumId, track.path) {
         value = withContext(Dispatchers.IO) { CoverLoader.load(context.applicationContext, track.albumId, track.path) }
     }
-    Box(modifier.clip(RoundedCornerShape(radius)).background(Color(0xFF2C2C2F)), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(radius)).background(Design.high), contentAlignment = Alignment.Center) {
         if (image != null) Image(image!!, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(track.artist.firstOrNull()?.uppercase() ?: "♪", color = Color(0xFFFFD400), fontSize = letterSize)
+        else Text(track.artist.firstOrNull()?.uppercase() ?: "♪", color = Design.primary, fontSize = letterSize)
     }
 }

@@ -34,10 +34,11 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
                 Box(Modifier.size(40.dp).background(Design.primary, CircleShape).clickable { controller.togglePlay() }, contentAlignment=Alignment.Center) { Text(if(controller.isPlaying) "Ⅱ" else "▶", color=Design.onPrimary, fontSize=21.sp, fontWeight=FontWeight.Bold) }
                 Box(Modifier.size(48.dp).clickable { controller.next() }, contentAlignment=Alignment.Center) { Text("⏭", color=Design.text, fontSize=22.sp) }
             }
-            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp).background(Design.progressInactive)) { Box(Modifier.fillMaxWidth((controller.positionMs.toFloat()/controller.durationMs.coerceAtLeast(1)).coerceIn(0f,1f)).fillMaxHeight().background(Design.primary)) }
+            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp).background(Design.progressInactive)) { Box(Modifier.fillMaxWidth((controller.positionMs.toFloat()/controller.durationMs.coerceAtLeast(1)).coerceIn(0f,1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(Design.primary, Design.secondary)))) }
         }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun NowPlaying(c: PlayerController, close: () -> Unit) {
     val track = c.queue.getOrNull(c.currentIndex) ?: return
     val context = LocalContext.current
@@ -49,10 +50,14 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
         Spacer(Modifier.height(24.dp))
         CoverArt(track, Modifier.fillMaxWidth().aspectRatio(1f).shadow(24.dp, RoundedCornerShape(Design.hero)), Design.hero, 100.sp)
         Spacer(Modifier.height(30.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(track.title, style=MaterialTheme.typography.headlineMedium, maxLines=1, overflow=TextOverflow.Ellipsis); Text(track.artist, style=MaterialTheme.typography.titleMedium, color=Design.muted, maxLines=1, overflow=TextOverflow.Ellipsis) }; Text(if(favorite) "♥" else "♡", Modifier.clickable { favorite=!favorite }.padding(8.dp), color=if(favorite) Design.primary else Design.text, fontSize=30.sp) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(track.title, style=MaterialTheme.typography.headlineMedium, maxLines=1, overflow=TextOverflow.Ellipsis); Text(track.artist, style=MaterialTheme.typography.titleMedium, color=Design.muted, maxLines=1, overflow=TextOverflow.Ellipsis) }; Text(if(favorite) "♥" else "♡", Modifier.clickable { favorite=!favorite }.padding(8.dp), color=if(favorite) Design.secondary else Design.muted, fontSize=30.sp) }
         Spacer(Modifier.height(21.dp))
         val max = c.durationMs.coerceAtLeast(1).toFloat()
-        Slider(value=(if(dragging) seek else c.positionMs.toFloat()).coerceIn(0f,max), onValueChange={dragging=true; seek=it}, onValueChangeFinished={c.seekTo(seek.toLong()); dragging=false}, valueRange=0f..max, colors=SliderDefaults.colors(thumbColor=Design.primary, activeTrackColor=Design.primary, inactiveTrackColor=Design.progressInactive))
+        Slider(value=(if(dragging) seek else c.positionMs.toFloat()).coerceIn(0f,max), onValueChange={dragging=true; seek=it}, onValueChangeFinished={c.seekTo(seek.toLong()); dragging=false}, valueRange=0f..max, colors=SliderDefaults.colors(thumbColor=Design.primary, activeTrackColor=Color.Transparent, inactiveTrackColor=Color.Transparent), track = {
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Design.progressInactive, CircleShape)) {
+                Box(Modifier.fillMaxWidth(((if (dragging) seek else c.positionMs.toFloat()) / max).coerceIn(0f, 1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(Design.primary, Design.secondary)), CircleShape))
+            }
+        })
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) { Text(time(if(dragging) seek.toLong() else c.positionMs), style=MaterialTheme.typography.labelSmall, color=Design.muted); Text(time(c.durationMs), style=MaterialTheme.typography.labelSmall, color=Design.muted) }
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {

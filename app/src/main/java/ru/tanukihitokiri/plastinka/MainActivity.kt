@@ -20,6 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import ru.tanukihitokiri.plastinka.search.FuzzySearch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -33,7 +37,7 @@ import ru.tanukihitokiri.plastinka.ui.theme.*
 
 class MainActivity : ComponentActivity() {
     private lateinit var controller: PlayerController
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); controller = PlayerController(applicationContext); window.statusBarColor = android.graphics.Color.rgb(13,14,16); window.navigationBarColor = android.graphics.Color.rgb(13,14,16); setContent { PlastinkaTheme { Surface(Modifier.fillMaxSize(), color = Design.background) { PlayerApp(controller) } } } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); controller = PlayerController(applicationContext); window.statusBarColor = Design.background.toArgb(); window.navigationBarColor = Design.background.toArgb(); setContent { PlastinkaTheme { Surface(Modifier.fillMaxSize(), color = Design.background) { PlayerApp(controller) } } } }
     override fun onDestroy() { controller.release(); super.onDestroy() }
 }
 
@@ -68,7 +72,7 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
                 val active = controller.queue.getOrNull(controller.currentIndex)?.mediaId == track.mediaId
                 Row(Modifier.fillMaxWidth().height(68.dp).background(if(active) Design.active else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(Design.activeRow)).clickable { controller.playQueue(filtered, filtered.indexOf(track)) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CoverArt(track, Modifier.size(48.dp), Design.listCover, TextUnit.Unspecified); Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) { Text(track.title, color = if(active) Design.primary else Design.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis); Spacer(Modifier.height(4.dp)); val seconds = track.durationMs.coerceAtLeast(0)/1000; Text("${track.artist} · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}", color = Design.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Column(Modifier.weight(1f)) { Text(highlightMatches(track.title, query), color = if(active) Design.primary else Design.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis); Spacer(Modifier.height(4.dp)); val seconds = track.durationMs.coerceAtLeast(0)/1000; Text(highlightMatches("${track.artist} · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}", query), color = Design.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     if(active) Equalizer(controller.isPlaying)
                 }
             }
@@ -77,4 +81,25 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
         } }
     }
 }
-@Composable private fun Equalizer(playing: Boolean) { val transition = rememberInfiniteTransition(label = "eq"); val phase by transition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, easing = EaseInOut), RepeatMode.Reverse), label = "phase"); Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) { listOf(12,18,9,14).forEachIndexed { i,h -> Box(Modifier.width(3.dp).height((h * if(playing) { if(i%2==0) phase else 1.35f-phase } else .35f).dp).background(Design.primary, CircleShape)) } } }
+private fun highlightMatches(text: String, query: String) = buildAnnotatedString {
+    append(text)
+    if (query.isBlank()) return@buildAnnotatedString
+    val normalized = StringBuilder()
+    val positions = mutableListOf<Int>()
+    text.forEachIndexed { index, char ->
+        val part = FuzzySearch.plain(char.toString())
+        normalized.append(part)
+        repeat(part.length) { positions.add(index) }
+    }
+    query.split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { token ->
+        val needle = FuzzySearch.plain(token)
+        if (needle.isNotEmpty()) {
+            var start = normalized.indexOf(needle)
+            while (start >= 0) {
+                addStyle(SpanStyle(color = Design.primary), positions[start], positions[start + needle.length - 1] + 1)
+                start = normalized.indexOf(needle, start + needle.length)
+            }
+        }
+    }
+}
+@Composable private fun Equalizer(playing: Boolean) { val transition = rememberInfiniteTransition(label = "eq"); val phase by transition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, easing = EaseInOut), RepeatMode.Reverse), label = "phase"); Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) { listOf(12,18,9,14).forEachIndexed { i,h -> Box(Modifier.width(3.dp).height((h * if(playing) { if(i%2==0) phase else 1.35f-phase } else .35f).dp).background(if (i % 2 == 0) Design.primary else Design.secondary, CircleShape)) } } }
