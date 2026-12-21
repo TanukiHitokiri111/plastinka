@@ -1,0 +1,23 @@
+package ru.tanukihitokiri.plastinka.data
+
+import android.content.Context
+import androidx.compose.runtime.*
+
+class AppSettings(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("plastinka_settings", Context.MODE_PRIVATE)
+    var accent by mutableStateOf(prefs.getString("accent", "green") ?: "green")
+        private set
+    var gapless by mutableStateOf(prefs.getBoolean("gapless", true))
+        private set
+    var fadeInOut by mutableStateOf(prefs.getBoolean("fadeInOut", false))
+        private set
+    var hideShort by mutableStateOf(prefs.getBoolean("hideShort", false))
+        private set
+    var sleepTimerMin by mutableIntStateOf(prefs.getInt("sleepTimerMin", 0))
+        private set
+    @JvmName("saveAccent") fun setAccent(value: String) { accent = value; prefs.edit().putString("accent", value).apply() }
+    @JvmName("saveGapless") fun setGapless(value: Boolean) { gapless = value; prefs.edit().putBoolean("gapless", value).apply() }
+    @JvmName("saveFadeInOut") fun setFadeInOut(value: Boolean) { fadeInOut = value; prefs.edit().putBoolean("fadeInOut", value).apply() }
+    @JvmName("saveHideShort") fun setHideShort(value: Boolean) { hideShort = value; prefs.edit().putBoolean("hideShort", value).apply() }
+    @JvmName("saveSleepTimerMin") fun setSleepTimerMin(value: Int) { sleepTimerMin = value; prefs.edit().putInt("sleepTimerMin", value).apply() }
+}

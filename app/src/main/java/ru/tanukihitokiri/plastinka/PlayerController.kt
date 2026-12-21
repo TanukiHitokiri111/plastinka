@@ -15,11 +15,47 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.*
 import ru.tanukihitokiri.plastinka.data.Track
+import ru.tanukihitokiri.plastinka.audio.SoundController
 
 class PlayerController(context: Context) {
     private val player = ExoPlayer.Builder(context.applicationContext).build().apply {
         setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
     }
+    private var fadeFactor = 1f
+    private var gain = 1f
+    val settings = ru.tanukihitokiri.plastinka.data.AppSettings(context)
+    val sound = SoundController(context) { gain = it; player.volume = gain * fadeFactor }
+    private var fadeJob: Job? = null
+    private var sleepJob: Job? = null
+    var sleepRemainingMin by mutableStateOf(0); private set
+    private fun startPlayback() {
+        fadeJob?.cancel()
+        if (settings.fadeInOut) {
+            fadeFactor = 0f; player.volume = 0f; player.play()
+            fadeJob = scope.launch { for (step in 1..20) { delay(20); fadeFactor = step / 20f; player.volume = gain * fadeFactor } }
+        } else { fadeFactor = 1f; player.volume = gain; player.play() }
+    }
+    private fun pausePlayback() {
+        fadeJob?.cancel()
+        if (settings.fadeInOut && player.isPlaying) fadeJob = scope.launch {
+            val start = fadeFactor
+            for (step in 1..20) { delay(20); fadeFactor = start * (1f - step / 20f); player.volume = gain * fadeFactor }
+            player.pause(); fadeFactor = 1f; player.volume = gain
+        } else { player.pause(); fadeFactor = 1f; player.volume = gain }
+    }
+    fun setSleepTimer(minutes: Int) {
+        sleepJob?.cancel(); sleepJob = null
+        settings.setSleepTimerMin(minutes.coerceAtLeast(0)); sleepRemainingMin = minutes.coerceAtLeast(0)
+        if (minutes > 0) sleepJob = scope.launch {
+            val end = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
+            while (true) { val remaining = end - android.os.SystemClock.elapsedRealtime(); if (remaining <= 0) break; sleepRemainingMin = ((remaining + 59_999) / 60_000).toInt(); delay(minOf(remaining, 1000L)) }
+            player.pause(); sleepRemainingMin = 0; settings.setSleepTimerMin(0); sleepJob = null
+        }
+    }
+    fun removeFromQueue(index: Int) { if (index !in queue.indices) return; queue = queue.toMutableList().apply { removeAt(index) }; player.removeMediaItem(index); sync() }
+    fun skipTo(index: Int) { if (index !in queue.indices) return; player.seekToDefaultPosition(index); startPlayback(); sync() }
+    fun clearQueue() { queue = emptyList(); player.clearMediaItems(); sync() }
+    fun shuffleQueue() { player.shuffleModeEnabled = true; sync() }
     private val session = MediaSession.Builder(context.applicationContext, player).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var queue by mutableStateOf<List<Track>>(emptyList()); private set
@@ -30,8 +66,12 @@ class PlayerController(context: Context) {
     var shuffle by mutableStateOf(false); private set
     var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF); private set
     private var ticker: Job? = null
+    fun setGapless(enabled: Boolean) { settings.setGapless(enabled); player.pauseAtEndOfMediaItems = !enabled }
     init {
+        player.pauseAtEndOfMediaItems = !settings.gapless
+        settings.setSleepTimerMin(0)
         player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { sound.attach(audioSessionId) }
             override fun onEvents(player: Player, events: Player.Events) { sync() }
         })
     }
@@ -53,13 +93,13 @@ class PlayerController(context: Context) {
             MediaItem.Builder().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.mediaId))
                 .setMediaId(track.mediaId.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()
         }
-        player.setMediaItems(items, startIndex, 0); player.prepare(); player.play(); sync()
+        player.setMediaItems(items, startIndex, 0); player.prepare(); startPlayback(); sync()
     }
-    fun togglePlay() { if (player.isPlaying) player.pause() else player.play() }
+    fun togglePlay() { if (player.isPlaying) pausePlayback() else startPlayback() }
     fun next() { player.seekToNextMediaItem() }
     fun prev() { player.seekToPreviousMediaItem() }
     fun seekTo(ms: Long) { player.seekTo(ms.coerceIn(0, durationMs.coerceAtLeast(0))); sync() }
     fun setShuffle() { player.shuffleModeEnabled = !player.shuffleModeEnabled; sync() }
     fun cycleRepeat() { player.repeatMode = when (player.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }; sync() }
-    fun release() { scope.cancel(); session.release(); player.release() }
+    fun release() { scope.cancel(); sound.close(); session.release(); player.release() }
 }

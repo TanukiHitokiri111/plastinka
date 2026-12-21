@@ -37,7 +37,7 @@ import ru.tanukihitokiri.plastinka.ui.theme.*
 
 class MainActivity : ComponentActivity() {
     private lateinit var controller: PlayerController
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); controller = PlayerController(applicationContext); window.statusBarColor = Design.background.toArgb(); window.navigationBarColor = Design.background.toArgb(); setContent { PlastinkaTheme { Surface(Modifier.fillMaxSize(), color = Design.background) { PlayerApp(controller) } } } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); controller = PlayerController(applicationContext); Design.accent = controller.settings.accent; window.statusBarColor = Design.background.toArgb(); window.navigationBarColor = Design.background.toArgb(); setContent { PlastinkaTheme { Surface(Modifier.fillMaxSize(), color = Design.background) { PlayerApp(controller) } } } }
     override fun onDestroy() { controller.release(); super.onDestroy() }
 }
 
@@ -52,7 +52,8 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
     fun refresh() { if (!scanning) scope.launch { scanning = true; error = null; try { tracks = withContext(Dispatchers.IO) { library.scan(); library.load() } } catch(e: Exception) { error = "Не удалось загрузить музыку: ${e.localizedMessage}" } finally { scanning = false } } }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(granted) { if (granted) refresh() else launcher.launch(permission) }
-    val filtered = remember(tracks, query, reverse) { val result = fuzzyFilter(tracks, query); if (reverse) result.reversed() else result }
+    val hideShort = controller.settings.hideShort
+    val filtered = remember(tracks, query, reverse, hideShort) { val result = fuzzyFilter(if (hideShort) tracks.filter { it.durationMs >= 30000 } else tracks, query); if (reverse) result.reversed() else result }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp).height(73.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (query.isEmpty()) "Пластинка" else "Поиск", style = if (query.isEmpty()) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium)
