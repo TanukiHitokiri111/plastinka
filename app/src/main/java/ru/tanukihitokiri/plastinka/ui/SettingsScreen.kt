@@ -38,7 +38,7 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
             Text("Таймер сна", Modifier.padding(horizontal=16.dp, vertical=8.dp), style=MaterialTheme.typography.bodyLarge)
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 listOf(0,15,30,45,60).forEach { min ->
-                    val selected = if (min == 0) controller.sleepRemainingMin == 0 else settings.sleepTimerMin == min && controller.sleepRemainingMin > 0
+                    val selected = if (min == 0) controller.sleepRemainingMin == 0 else controller.sleepRemainingMin > 0 && controller.sleepRemainingMin <= min && (min == 15 || controller.sleepRemainingMin > min - 15)
                     Box(Modifier.weight(1f).background(if(selected) Design.primary else Design.high, CircleShape).clickable { controller.setSleepTimer(min) }.padding(vertical=9.dp), contentAlignment=Alignment.Center) { Text(if(min==0) "Выкл" else "$min", color=if(selected) Design.onPrimary else Design.text, style=MaterialTheme.typography.labelSmall) }
                 }
             }

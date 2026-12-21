@@ -34,9 +34,13 @@ class MediaLibrary(private val context: Context) {
         }
     }
 
+    fun setFavorite(id: Long, value: Boolean) = LibraryDb(context).use { h -> h.writableDatabase.execSQL(if (value) "INSERT OR IGNORE INTO favorite(track_id) VALUES (?)" else "DELETE FROM favorite WHERE track_id = ?", arrayOf(id)) }
+
+    fun isFavorite(id: Long): Boolean = LibraryDb(context).use { h -> h.readableDatabase.rawQuery("SELECT 1 FROM favorite WHERE track_id=?", arrayOf(id.toString())).use { it.moveToFirst() } }
+
     fun load(): List<Track> = LibraryDb(context).use { helper ->
-        helper.readableDatabase.query("track", arrayOf("media_id", "title", "artist", "duration_ms", "album_id", "path"), null, null, null, null, "title COLLATE NOCASE ASC").use { c ->
-            buildList { while (c.moveToNext()) add(Track(c.getLong(0), c.getString(1) ?: "Без названия", c.getString(2) ?: "Неизвестный исполнитель", c.getLong(3), if (c.isNull(4)) null else c.getLong(4), c.getString(5))) }
+        helper.readableDatabase.query("track", arrayOf("media_id", "title", "artist", "duration_ms", "album_id", "path", "EXISTS(SELECT 1 FROM favorite WHERE track_id=media_id) AS favorite"), null, null, null, null, "title COLLATE NOCASE ASC").use { c ->
+            buildList { while (c.moveToNext()) add(Track(c.getLong(0), c.getString(1) ?: "Без названия", c.getString(2) ?: "Неизвестный исполнитель", c.getLong(3), if (c.isNull(4)) null else c.getLong(4), c.getString(5), c.getInt(6) != 0)) }
         }
     }
 }

@@ -45,19 +45,38 @@ class PlayerController(context: Context) {
     }
     fun setSleepTimer(minutes: Int) {
         sleepJob?.cancel(); sleepJob = null
-        settings.setSleepTimerMin(minutes.coerceAtLeast(0)); sleepRemainingMin = minutes.coerceAtLeast(0)
-        if (minutes > 0) sleepJob = scope.launch {
-            val end = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
-            while (true) { val remaining = end - android.os.SystemClock.elapsedRealtime(); if (remaining <= 0) break; sleepRemainingMin = ((remaining + 59_999) / 60_000).toInt(); delay(minOf(remaining, 1000L)) }
-            player.pause(); sleepRemainingMin = 0; settings.setSleepTimerMin(0); sleepJob = null
+        val deadline = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
+        settings.setSleepDeadline(deadline)
+        restoreSleepTimer()
+    }
+    private fun restoreSleepTimer() {
+        val end = settings.sleepDeadlineMs
+        if (end <= System.currentTimeMillis()) { if (end != 0L) settings.setSleepDeadline(0); sleepRemainingMin = 0; return }
+        sleepRemainingMin = ((end - System.currentTimeMillis() + 59_999) / 60_000).toInt()
+        sleepJob = scope.launch {
+            while (true) { val remaining = end - System.currentTimeMillis(); if (remaining <= 0) break; sleepRemainingMin = ((remaining + 59_999) / 60_000).toInt(); delay(minOf(remaining, 1000L)) }
+            fadeJob?.cancel(); player.pause(); sleepRemainingMin = 0; settings.setSleepDeadline(0); sleepJob = null
         }
     }
     fun removeFromQueue(index: Int) { if (index !in queue.indices) return; queue = queue.toMutableList().apply { removeAt(index) }; player.removeMediaItem(index); sync() }
     fun skipTo(index: Int) { if (index !in queue.indices) return; player.seekToDefaultPosition(index); startPlayback(); sync() }
     fun clearQueue() { queue = emptyList(); player.clearMediaItems(); sync() }
-    fun shuffleQueue() { player.shuffleModeEnabled = true; sync() }
+    fun shuffleQueue() {
+        if (queue.size < 2 || currentIndex !in queue.indices) return
+        val current = currentIndex
+        val order = listOf(current) + queue.indices.filter { it != current }.shuffled()
+        val items = order.map { player.getMediaItemAt(it) }
+        val position = player.currentPosition
+        queue = order.map { queue[it] }
+        player.shuffleModeEnabled = false
+        player.setMediaItems(items, 0, position); player.prepare(); startPlayback(); sync()
+    }
     private val session = MediaSession.Builder(context.applicationContext, player).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val favoritesLibrary = ru.tanukihitokiri.plastinka.data.MediaLibrary(context.applicationContext)
+    var favoritesVersion by mutableStateOf(0); private set
+    fun isFavorite(id: Long) = favoritesLibrary.isFavorite(id)
+    fun toggleFavorite(id: Long) { favoritesLibrary.setFavorite(id, !favoritesLibrary.isFavorite(id)); favoritesVersion++ }
     var queue by mutableStateOf<List<Track>>(emptyList()); private set
     var currentIndex by mutableStateOf(-1); private set
     var isPlaying by mutableStateOf(false); private set
@@ -69,7 +88,7 @@ class PlayerController(context: Context) {
     fun setGapless(enabled: Boolean) { settings.setGapless(enabled); player.pauseAtEndOfMediaItems = !enabled }
     init {
         player.pauseAtEndOfMediaItems = !settings.gapless
-        settings.setSleepTimerMin(0)
+        restoreSleepTimer()
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { sound.attach(audioSessionId) }
             override fun onEvents(player: Player, events: Player.Events) { sync() }

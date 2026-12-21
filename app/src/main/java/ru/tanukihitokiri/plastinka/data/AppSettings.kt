@@ -13,11 +13,11 @@ class AppSettings(context: Context) {
         private set
     var hideShort by mutableStateOf(prefs.getBoolean("hideShort", false))
         private set
-    var sleepTimerMin by mutableIntStateOf(prefs.getInt("sleepTimerMin", 0))
+    var sleepDeadlineMs by mutableLongStateOf(prefs.getLong("sleepDeadlineMs", 0L))
         private set
     @JvmName("saveAccent") fun setAccent(value: String) { accent = value; prefs.edit().putString("accent", value).apply() }
     @JvmName("saveGapless") fun setGapless(value: Boolean) { gapless = value; prefs.edit().putBoolean("gapless", value).apply() }
     @JvmName("saveFadeInOut") fun setFadeInOut(value: Boolean) { fadeInOut = value; prefs.edit().putBoolean("fadeInOut", value).apply() }
     @JvmName("saveHideShort") fun setHideShort(value: Boolean) { hideShort = value; prefs.edit().putBoolean("hideShort", value).apply() }
-    @JvmName("saveSleepTimerMin") fun setSleepTimerMin(value: Int) { sleepTimerMin = value; prefs.edit().putInt("sleepTimerMin", value).apply() }
+    @JvmName("saveSleepDeadline") fun setSleepDeadline(value: Long) { sleepDeadlineMs = value; prefs.edit().putLong("sleepDeadlineMs", value).apply() }
 }

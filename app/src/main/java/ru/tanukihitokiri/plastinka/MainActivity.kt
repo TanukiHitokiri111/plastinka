@@ -48,12 +48,17 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     var granted by remember { mutableStateOf(context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) }
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }; var scanning by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }; var query by remember { mutableStateOf("") }; var reverse by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }; var query by remember { mutableStateOf("") }; var favoritesOnly by remember { mutableStateOf(false) }; var sort by remember { mutableStateOf("По умолчанию") }; var sortMenu by remember { mutableStateOf(false) }
     fun refresh() { if (!scanning) scope.launch { scanning = true; error = null; try { tracks = withContext(Dispatchers.IO) { library.scan(); library.load() } } catch(e: Exception) { error = "Не удалось загрузить музыку: ${e.localizedMessage}" } finally { scanning = false } } }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(granted) { if (granted) refresh() else launcher.launch(permission) }
     val hideShort = controller.settings.hideShort
-    val filtered = remember(tracks, query, reverse, hideShort) { val result = fuzzyFilter(if (hideShort) tracks.filter { it.durationMs >= 30000 } else tracks, query); if (reverse) result.reversed() else result }
+    val favoritesVersion = controller.favoritesVersion
+    val filtered = remember(tracks, query, favoritesOnly, sort, hideShort, favoritesVersion) {
+        val base = tracks.filter { (!hideShort || it.durationMs >= 30000) && (!favoritesOnly || controller.isFavorite(it.mediaId)) }
+        val result = fuzzyFilter(base, query)
+        when (sort) { "По названию" -> result.sortedBy { it.title.lowercase() }; "По исполнителю" -> result.sortedBy { it.artist.lowercase() }; "По длительности" -> result.sortedBy { it.durationMs }; else -> result }
+    }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp).height(73.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (query.isEmpty()) "Пластинка" else "Поиск", style = if (query.isEmpty()) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium)
@@ -66,7 +71,9 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
         }
         if(query.isNotEmpty()) Text("✧  Нашли похожее", Modifier.padding(start = 24.dp, top = 15.dp), color = Design.muted, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 7.dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if(query.isEmpty()) "Треки" else "Результаты", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.width(9.dp)); Text("${filtered.size}", color = Design.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.weight(1f)); Text("☰", Modifier.clickable { reverse = !reverse }.padding(8.dp), color = Design.muted)
+            FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Design.primary, selectedLabelColor = Design.onPrimary), label = { Text("Все") })
+            Spacer(Modifier.width(8.dp)); FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Design.primary, selectedLabelColor = Design.onPrimary), label = { Text("♥ Избранное") })
+            Spacer(Modifier.weight(1f)); Box { Text("☰", Modifier.clickable { sortMenu = true }.padding(8.dp), color = Design.muted); DropdownMenu(sortMenu, { sortMenu = false }) { listOf("По умолчанию", "По названию", "По исполнителю", "По длительности").forEach { option -> DropdownMenuItem({ Text(option) }, onClick = { sort = option; sortMenu = false }) } } }
         }
         when { scanning -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)); !granted -> Text("Для поиска музыки необходимо разрешение на доступ к аудиофайлам", Modifier.padding(20.dp)); error != null -> Text(error!!, Modifier.padding(20.dp), color = MaterialTheme.colorScheme.error); else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 132.dp)) {
             items(filtered, key = { it.mediaId }) { track ->
@@ -74,6 +81,7 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth().height(68.dp).background(if(active) Design.active else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(Design.activeRow)).clickable { controller.playQueue(filtered, filtered.indexOf(track)) }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CoverArt(track, Modifier.size(48.dp), Design.listCover, TextUnit.Unspecified); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) { Text(highlightMatches(track.title, query), color = if(active) Design.primary else Design.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis); Spacer(Modifier.height(4.dp)); val seconds = track.durationMs.coerceAtLeast(0)/1000; Text(highlightMatches("${track.artist} · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}", query), color = Design.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    if (controller.isFavorite(track.mediaId)) Text("♥", Modifier.clickable { controller.toggleFavorite(track.mediaId) }.padding(8.dp), color = Design.secondary, fontSize = 24.sp) else Text("♡", Modifier.clickable { controller.toggleFavorite(track.mediaId) }.padding(8.dp), color = Design.muted, fontSize = 24.sp)
                     if(active) Equalizer(controller.isPlaying)
                 }
             }
