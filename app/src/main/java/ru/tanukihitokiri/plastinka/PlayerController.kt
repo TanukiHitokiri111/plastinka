@@ -71,8 +71,13 @@ class PlayerController(context: Context) {
         player.shuffleModeEnabled = false
         player.setMediaItems(items, 0, position); player.prepare(); startPlayback(); sync()
     }
-    private fun mediaItem(track: Track): MediaItem = MediaItem.Builder().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.mediaId))
-        .setMediaId(track.mediaId.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).apply { track.albumId?.let { setArtworkUri(ContentUris.withAppendedId(android.net.Uri.parse("content://media/external/audio/albumart"), it)) } }.build()).build()
+    private fun mediaItem(track: Track): MediaItem = if (track.url != null) {
+        MediaItem.Builder().setUri(track.url).setMediaId("remote:" + track.url)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()
+    } else {
+        MediaItem.Builder().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.mediaId))
+            .setMediaId(track.mediaId.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).apply { track.albumId?.let { setArtworkUri(ContentUris.withAppendedId(android.net.Uri.parse("content://media/external/audio/albumart"), it)) } }.build()).build()
+    }
     private val session = MediaSession.Builder(context.applicationContext, player).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val favoritesLibrary = ru.tanukihitokiri.plastinka.data.MediaLibrary(context.applicationContext)

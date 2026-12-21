@@ -41,7 +41,7 @@ import ru.tanukihitokiri.plastinka.ui.AltSourceSheet
     if (altTrack != null) AltSourceSheet(altTrack!!, controller) { altTrack = null }
     else if(expanded && track != null) NowPlaying(controller, onAltSource = { expanded = false; altTrack = it }) { expanded = false } else Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
-            when(tab) { 0 -> LibraryScreen(controller, onAltSource = { altTrack = it }); 1 -> ru.tanukihitokiri.plastinka.ui.SoundScreen(controller); 2 -> ru.tanukihitokiri.plastinka.ui.OnlineScreen(controller); else -> ru.tanukihitokiri.plastinka.ui.SettingsScreen(controller, refresh) }
+            when(tab) { 0 -> LibraryScreen(controller, onAltSource = { altTrack = it }); 1 -> ru.tanukihitokiri.plastinka.ui.SoundScreen(controller); 2 -> ru.tanukihitokiri.plastinka.ui.OnlineScreen(controller); 3 -> ru.tanukihitokiri.plastinka.ui.WaveScreen(controller); else -> ru.tanukihitokiri.plastinka.ui.SettingsScreen(controller, refresh) }
         }
         if(track != null) Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp).height(76.dp).clip(RoundedCornerShape(Design.mini)).background(Design.high.copy(alpha=.92f)).border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(Design.mini))) {
             Row(Modifier.fillMaxSize().padding(start = 11.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -53,7 +53,7 @@ import ru.tanukihitokiri.plastinka.ui.AltSourceSheet
         }
         HorizontalDivider(color=Design.outline)
         Row(Modifier.fillMaxWidth().height(64.dp).background(Design.surface),verticalAlignment=Alignment.CenterVertically) {
-            listOf("♪" to "Треки", "≡" to "Звук", "☁" to "Онлайн", "⚙" to "Настройки").forEachIndexed { index, item ->
+            listOf("♪" to "Треки", "≡" to "Звук", "☁" to "Онлайн", "∿" to "Волна", "⚙" to "Настройки").forEachIndexed { index, item ->
                 Column(Modifier.weight(1f).fillMaxHeight().clickable { tab=index },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     val color=if(tab==index) Design.primary else Design.muted
                     Text(item.first,color=color,fontSize=23.sp); Text(item.second,color=color,style=MaterialTheme.typography.labelSmall)

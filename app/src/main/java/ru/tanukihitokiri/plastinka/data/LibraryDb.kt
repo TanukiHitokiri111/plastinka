@@ -15,4 +15,4 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context.applicationContext,
     }
 }
 
-data class Track(val mediaId: Long, val title: String, val artist: String, val durationMs: Long, val albumId: Long? = null, val path: String? = null, val favorite: Boolean = false)
+data class Track(val mediaId: Long, val title: String, val artist: String, val durationMs: Long, val albumId: Long? = null, val path: String? = null, val favorite: Boolean = false, val url: String? = null)
