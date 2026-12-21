@@ -1,0 +1,65 @@
+package ru.tanukihitokiri.plastinka
+
+import android.content.ContentUris
+import android.content.Context
+import android.provider.MediaStore
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import kotlinx.coroutines.*
+import ru.tanukihitokiri.plastinka.data.Track
+
+class PlayerController(context: Context) {
+    private val player = ExoPlayer.Builder(context.applicationContext).build().apply {
+        setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+    }
+    private val session = MediaSession.Builder(context.applicationContext, player).build()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    var queue by mutableStateOf<List<Track>>(emptyList()); private set
+    var currentIndex by mutableStateOf(-1); private set
+    var isPlaying by mutableStateOf(false); private set
+    var positionMs by mutableStateOf(0L); private set
+    var durationMs by mutableStateOf(0L); private set
+    var shuffle by mutableStateOf(false); private set
+    var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF); private set
+    private var ticker: Job? = null
+    init {
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) { sync() }
+        })
+    }
+    private fun sync() {
+        currentIndex = if (queue.isEmpty()) -1 else player.currentMediaItemIndex
+        isPlaying = player.isPlaying
+        positionMs = player.currentPosition.coerceAtLeast(0)
+        durationMs = player.duration.takeIf { it > 0 } ?: queue.getOrNull(currentIndex)?.durationMs ?: 0L
+        shuffle = player.shuffleModeEnabled
+        repeatMode = player.repeatMode
+        if (isPlaying && ticker?.isActive != true) ticker = scope.launch {
+            while (isActive && player.isPlaying) { positionMs = player.currentPosition.coerceAtLeast(0); delay(500) }
+        } else if (!isPlaying) { ticker?.cancel(); ticker = null }
+    }
+    fun playQueue(tracks: List<Track>, startIndex: Int) {
+        if (startIndex !in tracks.indices) return
+        queue = tracks.toList()
+        val items = tracks.map { track ->
+            MediaItem.Builder().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.mediaId))
+                .setMediaId(track.mediaId.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()
+        }
+        player.setMediaItems(items, startIndex, 0); player.prepare(); player.play(); sync()
+    }
+    fun togglePlay() { if (player.isPlaying) player.pause() else player.play() }
+    fun next() { player.seekToNextMediaItem() }
+    fun prev() { player.seekToPreviousMediaItem() }
+    fun seekTo(ms: Long) { player.seekTo(ms.coerceIn(0, durationMs.coerceAtLeast(0))); sync() }
+    fun setShuffle() { player.shuffleModeEnabled = !player.shuffleModeEnabled; sync() }
+    fun cycleRepeat() { player.repeatMode = when (player.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }; sync() }
+    fun release() { scope.cancel(); session.release(); player.release() }
+}
