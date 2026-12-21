@@ -23,9 +23,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.tanukihitokiri.plastinka.data.CoverLoader
 import ru.tanukihitokiri.plastinka.ui.theme.Design
+import ru.tanukihitokiri.plastinka.ui.AltSourceSheet
 
 @Composable fun PlayerApp(controller: PlayerController) {
     var expanded by remember { mutableStateOf(false) }; BackHandler(expanded) { expanded = false }
+    var altTrack by remember { mutableStateOf<ru.tanukihitokiri.plastinka.data.Track?>(null) }
     val track = controller.queue.getOrNull(controller.currentIndex)
     var tab by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -36,9 +38,10 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
         refreshMessage = try { withContext(Dispatchers.IO) { val library = ru.tanukihitokiri.plastinka.data.MediaLibrary(context.applicationContext); library.scan(); library.load() }; "Медиатека обновлена" } catch(e: Exception) { "Ошибка обновления: ${e.localizedMessage}" }
         android.widget.Toast.makeText(context, refreshMessage, android.widget.Toast.LENGTH_SHORT).show()
     } }
-    if(expanded && track != null) NowPlaying(controller) { expanded = false } else Column(Modifier.fillMaxSize()) {
+    if (altTrack != null) AltSourceSheet(altTrack!!, controller) { altTrack = null }
+    else if(expanded && track != null) NowPlaying(controller, onAltSource = { expanded = false; altTrack = it }) { expanded = false } else Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
-            when(tab) { 0 -> LibraryScreen(controller); 1 -> ru.tanukihitokiri.plastinka.ui.SoundScreen(controller); else -> ru.tanukihitokiri.plastinka.ui.SettingsScreen(controller, refresh) }
+            when(tab) { 0 -> LibraryScreen(controller, onAltSource = { altTrack = it }); 1 -> ru.tanukihitokiri.plastinka.ui.SoundScreen(controller); 2 -> ru.tanukihitokiri.plastinka.ui.OnlineScreen(controller); else -> ru.tanukihitokiri.plastinka.ui.SettingsScreen(controller, refresh) }
         }
         if(track != null) Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp).height(76.dp).clip(RoundedCornerShape(Design.mini)).background(Design.high.copy(alpha=.92f)).border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(Design.mini))) {
             Row(Modifier.fillMaxSize().padding(start = 11.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -50,7 +53,7 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
         }
         HorizontalDivider(color=Design.outline)
         Row(Modifier.fillMaxWidth().height(64.dp).background(Design.surface),verticalAlignment=Alignment.CenterVertically) {
-            listOf("♪" to "Треки", "≡" to "Звук", "⚙" to "Настройки").forEachIndexed { index, item ->
+            listOf("♪" to "Треки", "≡" to "Звук", "☁" to "Онлайн", "⚙" to "Настройки").forEachIndexed { index, item ->
                 Column(Modifier.weight(1f).fillMaxHeight().clickable { tab=index },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     val color=if(tab==index) Design.primary else Design.muted
                     Text(item.first,color=color,fontSize=23.sp); Text(item.second,color=color,style=MaterialTheme.typography.labelSmall)
@@ -60,7 +63,7 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun NowPlaying(c: PlayerController, close: () -> Unit) {
+@Composable private fun NowPlaying(c: PlayerController, onAltSource: (ru.tanukihitokiri.plastinka.data.Track) -> Unit = {}, close: () -> Unit) {
     val track = c.queue.getOrNull(c.currentIndex) ?: return
     val context = LocalContext.current
     val tint by produceState(Design.primary.copy(alpha=.5f), track.albumId, track.path) { value = withContext(Dispatchers.IO) { val image = CoverLoader.load(context.applicationContext, track.albumId, track.path); if(image == null) Design.primary.copy(alpha=.5f) else { val bitmap = image.asAndroidBitmap(); var r=0L; var g=0L; var b=0L; var n=0; for(y in 0 until bitmap.height step (bitmap.height/24).coerceAtLeast(1)) for(x in 0 until bitmap.width step (bitmap.width/24).coerceAtLeast(1)) { val pixel=bitmap.getPixel(x,y); r+=android.graphics.Color.red(pixel); g+=android.graphics.Color.green(pixel); b+=android.graphics.Color.blue(pixel); n++ }; Color((r/n).toInt(),(g/n).toInt(),(b/n).toInt()) } } }
@@ -73,6 +76,7 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
         CoverArt(track, Modifier.fillMaxWidth().aspectRatio(1f).shadow(24.dp, RoundedCornerShape(Design.hero)), Design.hero, 100.sp)
         Spacer(Modifier.height(30.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(track.title, style=MaterialTheme.typography.headlineMedium, maxLines=1, overflow=TextOverflow.Ellipsis); Text(track.artist, style=MaterialTheme.typography.titleMedium, color=Design.muted, maxLines=1, overflow=TextOverflow.Ellipsis) }; Text(if(favorite) "♥" else "♡", Modifier.clickable { favorite=!favorite; c.toggleFavorite(track.mediaId) }.padding(8.dp), color=if(favorite) Design.secondary else Design.muted, fontSize=30.sp) }
+        Text("⇄  Заменить из другого источника", Modifier.background(Design.surface, RoundedCornerShape(20.dp)).clickable { onAltSource(track) }.padding(horizontal=16.dp, vertical=10.dp), color=Design.primary, style=MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(21.dp))
         val max = c.durationMs.coerceAtLeast(1).toFloat()
         Slider(value=(if(dragging) seek else c.positionMs.toFloat()).coerceIn(0f,max), onValueChange={dragging=true; seek=it}, onValueChangeFinished={c.seekTo(seek.toLong()); dragging=false}, valueRange=0f..max, colors=SliderDefaults.colors(thumbColor=Design.primary, activeTrackColor=Color.Transparent, inactiveTrackColor=Color.Transparent), track = {

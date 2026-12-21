@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
+fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier, onAltSource: (Track) -> Unit = {}) {
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     val library = remember { MediaLibrary(context.applicationContext) }
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -52,6 +52,7 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
     fun refresh() { if (!scanning) scope.launch { scanning = true; error = null; try { tracks = withContext(Dispatchers.IO) { library.scan(); library.load() } } catch(e: Exception) { error = "Не удалось загрузить музыку: ${e.localizedMessage}" } finally { scanning = false } } }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(granted) { if (granted) refresh() else launcher.launch(permission) }
+    LaunchedEffect(controller.libraryVersion) { if (granted && controller.libraryVersion > 0) refresh() }
     val hideShort = controller.settings.hideShort
     val favoritesVersion = controller.favoritesVersion
     val filtered = remember(tracks, query, favoritesOnly, sort, hideShort, favoritesVersion) {
@@ -82,6 +83,7 @@ fun LibraryScreen(controller: PlayerController, modifier: Modifier = Modifier) {
                     CoverArt(track, Modifier.size(48.dp), Design.listCover, TextUnit.Unspecified); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) { Text(highlightMatches(track.title, query), color = if(active) Design.primary else Design.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis); Spacer(Modifier.height(4.dp)); val seconds = track.durationMs.coerceAtLeast(0)/1000; Text(highlightMatches("${track.artist} · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}", query), color = Design.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     if (controller.isFavorite(track.mediaId)) Text("♥", Modifier.clickable { controller.toggleFavorite(track.mediaId) }.padding(8.dp), color = Design.secondary, fontSize = 24.sp) else Text("♡", Modifier.clickable { controller.toggleFavorite(track.mediaId) }.padding(8.dp), color = Design.muted, fontSize = 24.sp)
+                    Text("⇄", Modifier.clickable { onAltSource(track) }.padding(8.dp), color = Design.primary, fontSize = 22.sp)
                     if(active) Equalizer(controller.isPlaying)
                 }
             }

@@ -76,6 +76,8 @@ class PlayerController(context: Context) {
     private val session = MediaSession.Builder(context.applicationContext, player).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val favoritesLibrary = ru.tanukihitokiri.plastinka.data.MediaLibrary(context.applicationContext)
+    var libraryVersion by mutableStateOf(0); private set
+    fun bumpLibrary() { libraryVersion++ }
     var favoritesVersion by mutableStateOf(0); private set
     fun isFavorite(id: Long) = favoritesLibrary.isFavorite(id)
     fun toggleFavorite(id: Long) { favoritesLibrary.setFavorite(id, !favoritesLibrary.isFavorite(id)); favoritesVersion++ }

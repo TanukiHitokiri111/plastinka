@@ -5,6 +5,10 @@ import androidx.compose.runtime.*
 
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("plastinka_settings", Context.MODE_PRIVATE)
+    var yandexToken by mutableStateOf(prefs.getString("yandexToken", "") ?: ""); private set
+    @JvmName("saveYandexToken") fun setYandexToken(value: String) { yandexToken = value.trim(); prefs.edit().putString("yandexToken", yandexToken).apply() }
+    var jamendoClientId by mutableStateOf(prefs.getString("jamendoClientId", "") ?: ""); private set
+    @JvmName("saveJamendoClientId") fun setJamendoClientId(value: String) { jamendoClientId = value.trim(); prefs.edit().putString("jamendoClientId", jamendoClientId).apply() }
     var accent by mutableStateOf(prefs.getString("accent", "green") ?: "green")
         private set
     var gapless by mutableStateOf(prefs.getBoolean("gapless", true))

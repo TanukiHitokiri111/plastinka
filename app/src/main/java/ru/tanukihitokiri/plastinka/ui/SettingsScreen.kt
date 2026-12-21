@@ -3,6 +3,12 @@ package ru.tanukihitokiri.plastinka.ui
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,6 +49,19 @@ import ru.tanukihitokiri.plastinka.ui.theme.Design
                 }
             }
             if(controller.sleepRemainingMin > 0) Text("Остановится через ${controller.sleepRemainingMin} мин", Modifier.padding(start=16.dp, top=8.dp), color=Design.muted, style=MaterialTheme.typography.bodySmall)
+        }
+        Section("ОНЛАЙН-ИСТОЧНИКИ")
+        val context = LocalContext.current
+        var token by remember(settings.yandexToken) { mutableStateOf(settings.yandexToken) }
+        var clientId by remember(settings.jamendoClientId) { mutableStateOf(settings.jamendoClientId) }
+        Column(Modifier.fillMaxWidth().background(Design.surface, RoundedCornerShape(18.dp)).padding(16.dp)) {
+            Text("Токен Яндекс.Музыки")
+            BasicTextField(token, { token = it }, Modifier.fillMaxWidth().background(Design.high, RoundedCornerShape(12.dp)).padding(12.dp), singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = Design.text))
+            Text("Без токена Яндекс отдаёт 30-сек отрывок", color=Design.muted, style=MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: ActivityNotFoundException) { Toast.makeText(context, "Браузер не найден", Toast.LENGTH_SHORT).show() } }) { Text("Получить токен") }
+            Text("Ключ Jamendo")
+            BasicTextField(clientId, { clientId = it }, Modifier.fillMaxWidth().background(Design.high, RoundedCornerShape(12.dp)).padding(12.dp), singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = Design.text))
+            TextButton(onClick = { settings.setYandexToken(token); settings.setJamendoClientId(clientId); Toast.makeText(context, "Сохранено", Toast.LENGTH_SHORT).show() }) { Text("Сохранить") }
         }
         Section("О ПРИЛОЖЕНИИ")
         Column(Modifier.fillMaxWidth().background(Design.surface, RoundedCornerShape(18.dp)).padding(16.dp)) {
